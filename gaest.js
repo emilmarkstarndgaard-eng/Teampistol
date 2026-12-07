@@ -1,3 +1,4 @@
+import {installNavigation} from './navigation.js';
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import {SUPABASE_URL,SUPABASE_ANON_KEY} from './config.js';
 const sb=createClient(SUPABASE_URL,SUPABASE_ANON_KEY),$=id=>document.getElementById(id);
@@ -17,4 +18,4 @@ async function load(){const id=Number($('athlete').value);if(!id)return;
  if(rows.length){c.strokeStyle='#176e79';c.lineWidth=2;c.beginPath();rows.forEach((r,i)=>{const x=40+i*860/Math.max(1,rows.length-1),y=255-(r.total-500)*2.3;i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();}
 }
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const {error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)msg('Login mislykkedes.');else await boot();});
-$('athlete').addEventListener('change',load);boot().catch(e=>msg(e.message));
+$('athlete').addEventListener('change',load);installNavigation().then(p=>{if(p)boot();}).catch(e=>msg(e.message));

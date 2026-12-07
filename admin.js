@@ -1,3 +1,4 @@
+import {installNavigation} from './navigation.js';
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import {SUPABASE_URL,SUPABASE_ANON_KEY} from './config.js';
 const $=id=>document.getElementById(id),sb=createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
@@ -31,5 +32,5 @@ $('role').addEventListener('change',()=>{const role=$('role').value;$('guestFiel
 $('createForm').addEventListener('submit',async e=>{e.preventDefault();const button=$('createButton');button.disabled=true;
  try{const role=$('role').value;await invoke('create',{name:$('name').value.trim(),email:$('newEmail').value.trim(),role,category:$('category').value||null,ownAthlete:$('ownAthlete').checked,guestIds:role==='guest_coach'?[...$('guestOptions').querySelectorAll('input:checked')].map(x=>Number(x.value)):[]});$('createForm').reset();$('guestField').hidden=true;status('Invitation sendt og bruger oprettet.');await refresh();}catch(err){status('Kunne ikke oprette: '+err.message);}finally{button.disabled=false;}});
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const {error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)status('Login mislykkedes.');else await boot();});
-$('logout').addEventListener('click',async()=>{await sb.auth.signOut();location.reload();});$('refresh').addEventListener('click',refresh);
-boot().catch(e=>status(e.message));
+$('refresh').addEventListener('click',refresh);
+installNavigation().then(p=>{if(p)boot();}).catch(e=>status(e.message));
