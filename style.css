@@ -4,3 +4,5 @@
 
 /* Shared navigation owns logout */
 #account{display:none!important}
+
+.historyfilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:12px;align-items:end}.historyfilters label{margin:0}.historyfilters button{margin-bottom:0}.filterdates{margin-top:14px}.filterdates label{margin-bottom:8px}@media(max-width:850px){.historyfilters{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.historyfilters{grid-template-columns:1fr}}

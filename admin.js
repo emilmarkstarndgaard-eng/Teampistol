@@ -28,9 +28,19 @@ function render(){guestList($('guestOptions'));
  if(p.active&&!(p.role==='admin'&&callerRole!=='admin')){const b=document.createElement('button');b.type='button';b.className='danger';b.textContent='Deaktiver';b.addEventListener('click',async()=>{if(!confirm('Deaktiver brugerens adgang? Historiske resultater bevares.'))return;b.disabled=true;try{await invoke('deactivate',{userId:p.user_id});await refresh();}catch(e){status(e.message);}finally{b.disabled=false;}});row.append(b);}
  list.append(row);}
 }
-$('role').addEventListener('change',()=>{const role=$('role').value;$('guestField').hidden=role!=='guest_coach';$('ownAthlete').checked=role==='athlete';$('ownAthlete').disabled=role==='guest_coach';});
+function updateRoleFields(){
+ const role=$('role').value;
+ $('guestField').hidden=role!=='guest_coach';
+ $('ownAthleteRow').hidden=role!=='coach';
+ $('ownAthlete').disabled=role!=='coach';
+ if(role!=='coach')$('ownAthlete').checked=false;
+ $('category').disabled=role==='guest_coach'||role==='admin';
+ if($('category').disabled)$('category').value='';
+}
+$('role').addEventListener('change',updateRoleFields);
+updateRoleFields();
 $('createForm').addEventListener('submit',async e=>{e.preventDefault();const button=$('createButton');button.disabled=true;
- try{const role=$('role').value;await invoke('create',{name:$('name').value.trim(),email:$('newEmail').value.trim(),role,category:$('category').value||null,ownAthlete:$('ownAthlete').checked,guestIds:role==='guest_coach'?[...$('guestOptions').querySelectorAll('input:checked')].map(x=>Number(x.value)):[]});$('createForm').reset();$('guestField').hidden=true;status('Invitation sendt og bruger oprettet.');await refresh();}catch(err){status('Kunne ikke oprette: '+err.message);}finally{button.disabled=false;}});
+ try{const role=$('role').value;await invoke('create',{name:$('name').value.trim(),email:$('newEmail').value.trim(),role,category:$('category').value||null,ownAthlete:role==='athlete'||(role==='coach'&&$('ownAthlete').checked),guestIds:role==='guest_coach'?[...$('guestOptions').querySelectorAll('input:checked')].map(x=>Number(x.value)):[]});$('createForm').reset();updateRoleFields();status('Invitation sendt og bruger oprettet.');await refresh();}catch(err){status('Kunne ikke oprette: '+err.message);}finally{button.disabled=false;}});
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const {error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)status('Login mislykkedes.');else await boot();});
 $('refresh').addEventListener('click',refresh);
 installNavigation().then(p=>{if(p)boot();}).catch(e=>status(e.message));

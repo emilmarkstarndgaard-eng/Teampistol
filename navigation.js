@@ -7,7 +7,8 @@ export async function installNavigation(){
  if(error||!p?.active){await sb.auth.signOut();location.replace('index.html');return null;}
  const role=p.role,page=location.pathname.split('/').pop();
  if((page==='admin.html'&&!['coach','admin'].includes(role))||(page==='gaest.html'&&role!=='guest_coach')||(page==='statistik.html'&&role==='guest_coach')){location.replace(role==='guest_coach'?'gaest.html':'statistik.html');return null;}
- const bar=document.createElement('nav');bar.className='tp-nav';bar.setAttribute('aria-label','Hovedmenu');
+ const bar=document.createElement('nav');bar.className='tp-nav';
+ const who=document.createElement('span');who.className='tp-signed-in';who.textContent=user.email||'Logget ind';bar.append(who);bar.setAttribute('aria-label','Hovedmenu');
  const items=role==='guest_coach'?[['Mine skytter','gaest.html']]:[['Statistik','statistik.html'],...(['coach','admin'].includes(role)?[['Brugeradministration','admin.html']]:[])];
  for(const [label,url] of items){const a=document.createElement('a');a.href=url;a.textContent=label;if(page===url)a.setAttribute('aria-current','page');bar.append(a);}
  const out=document.createElement('button');out.type='button';out.textContent='Log ud';out.addEventListener('click',async()=>{await sb.auth.signOut();location.replace('index.html');});bar.append(out);

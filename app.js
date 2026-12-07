@@ -47,9 +47,40 @@ function render(){const a=athletes.find(x=>x.id===Number(athleteId));$('athleteN
  
  renderPeriod();
  $('recentStats').replaceChildren();for(const n of [5,10,20])pair('recentStats','Seneste '+n,fmt(avg(totals.slice(-n))));
- $('history').replaceChildren();for(const r of [...rows].reverse()){const tr=document.createElement('tr');for(const v of [r.shot_date,r.shot_time?.slice(0,5)??'',...Array.from({length:6},(_,i)=>r['s'+(i+1)]),r.total,r.home?'Ja':'Nej',r.duration_minutes??'',r.note??''])td(tr,v);
- const cell=td(tr,'');const b=document.createElement('button');b.className='link';b.textContent='Ret';b.type='button';b.addEventListener('click',()=>edit(r));cell.append(b);$('history').append(tr);}
- draw(totals,a?.category);
+ renderHistory();
+ drawChart();
+}
+
+function filteredHistory(){
+ const time=$('historyTime').value,home=$('historyHome').value,score=$('historyScore').value;
+ return rows.filter(r=>{
+  const t=r.shot_time?.slice(0,5)||'';
+  const hour=/^\d{2}:\d{2}$/.test(t)?Number(t.slice(0,2)):null;
+  if(time&&hour===null)return false;
+  if(time==='morning'&&!(hour>=6&&hour<12))return false;
+  if(time==='midday'&&!(hour>=12&&hour<18))return false;
+  if(time==='evening'&&!(hour>=18||hour<6))return false;
+  if(home==='yes'&&!r.home)return false;
+  if(home==='no'&&r.home)return false;
+  if(score==='low'&&r.total>550)return false;
+  if(score==='mid'&&!(r.total>=551&&r.total<=560))return false;
+  if(score==='high'&&r.total<561)return false;
+  return true;
+ });
+}
+function renderHistory(){
+ const filtered=filteredHistory();$('historyCount').textContent=`Viser ${filtered.length} af ${rows.length} resultater`;
+ $('history').replaceChildren();for(const r of [...filtered].reverse()){
+ const tr=document.createElement('tr');for(const v of [r.shot_date,r.shot_time?.slice(0,5)??'',...Array.from({length:6},(_,i)=>r['s'+(i+1)]),r.total,r.home?'Ja':'Nej',r.duration_minutes??'',r.note??''])td(tr,v);
+ const cell=td(tr,'');const b=document.createElement('button');b.className='link';b.textContent='Ret';b.type='button';b.addEventListener('click',()=>edit(r));cell.append(b);$('history').append(tr);
+ }
+}
+function drawChart(){
+ const from=$('chartFrom').value,to=$('chartTo').value;
+ if(from&&to&&from>to){$('chartPeriodMessage').textContent='Fra-dato må ikke være senere end til-dato.';return;}
+ const filtered=rows.filter(r=>(!from||r.shot_date>=from)&&(!to||r.shot_date<=to));
+ $('chartPeriodMessage').textContent=`Grafen viser ${filtered.length} af ${rows.length} resultater.`;
+ draw(filtered.map(r=>r.total),athletes.find(a=>a.id===Number(athleteId))?.category);
 }
 function renderPeriod(){
  const from=$('periodFrom').value,to=$('periodTo').value;
@@ -103,9 +134,13 @@ $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginEr
 $('logout').addEventListener('click',async()=>{await sb.auth.signOut();view('login');});
 $('modeSelect').addEventListener('change',async e=>{mode=e.target.value;show('coachPicker',mode==='coach');athleteId=mode==='athlete'?profile.athlete_id:Number($('athleteSelect').value);try{await loadResults();}catch(err){message(err.message);}});
 $('athleteSelect').addEventListener('change',async e=>{athleteId=Number(e.target.value);try{await loadResults();}catch(err){message(err.message);}});
-$('showEM').addEventListener('change',()=>draw(rows.map(r=>r.total),athletes.find(a=>a.id===Number(athleteId))?.category));
-$('showVM').addEventListener('change',()=>draw(rows.map(r=>r.total),athletes.find(a=>a.id===Number(athleteId))?.category));
-$('showTrend').addEventListener('change',()=>draw(rows.map(r=>r.total),athletes.find(a=>a.id===Number(athleteId))?.category));
+$('showEM').addEventListener('change',drawChart);
+$('showVM').addEventListener('change',drawChart);
+$('showTrend').addEventListener('change',drawChart);
+for(const id of ['historyTime','historyHome','historyScore'])$(id).addEventListener('change',renderHistory);
+$('resetHistory').addEventListener('click',()=>{for(const id of ['historyTime','historyHome','historyScore'])$(id).value='';renderHistory();});
+for(const id of ['chartFrom','chartTo'])$(id).addEventListener('change',drawChart);
+$('resetChart').addEventListener('click',()=>{$('chartFrom').value='';$('chartTo').value='';drawChart();});
 for(const id of ['periodFrom','periodTo'])$(id).addEventListener('change',renderPeriod);
 $('resetPeriod').addEventListener('click',()=>{$('periodFrom').value='';$('periodTo').value='';renderPeriod();});
 $('newResult').addEventListener('click',()=>edit());const cancel=()=>{editing=null;view('app');};$('back').addEventListener('click',cancel);$('cancel').addEventListener('click',cancel);
@@ -114,5 +149,5 @@ $('resultForm').addEventListener('submit',async e=>{e.preventDefault();$('formEr
  const data={shot_date:$('shot_date').value,shot_time:enteredTime||null,home:$('home').checked,duration_minutes:$('duration_minutes').value?Number($('duration_minutes').value):null,note:$('note').value};
  for(let i=1;i<=6;i++){const raw=$('s'+i).value,v=Number(raw);if(raw===''||!Number.isInteger(v)||v<0||v>100){$('formError').textContent='Alle serier skal være heltal mellem 0 og 100.';return;}data['s'+i]=v;}
  $('saveResult').disabled=true;try{let res;if(editing)res=await sb.from('tp_results').update(data).eq('id',editing.id).eq('athlete_id',athleteId).select('id');else res=await sb.from('tp_results').insert({...data,athlete_id:athleteId}).select('id');if(res.error)throw res.error;if(!res.data?.length)throw Error('Ingen ændringer gemt.');view('app');await loadResults();message('Resultatet er gemt.');}catch(err){$('formError').textContent='Kunne ikke gemme: '+err.message;}finally{$('saveResult').disabled=false;}});
-window.addEventListener('resize',()=>{if(!$('app').hidden)draw(rows.map(r=>r.total),athletes.find(a=>a.id===Number(athleteId))?.category);});
+window.addEventListener('resize',()=>{if(!$('app').hidden)drawChart();});
 start().catch(e=>{view('login');$('loginError').textContent='Forbindelsen fejlede: '+e.message;});
