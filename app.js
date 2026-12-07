@@ -62,9 +62,11 @@ function filteredHistory(){
   if(time==='evening'&&!(hour>=18||hour<6))return false;
   if(home==='yes'&&!r.home)return false;
   if(home==='no'&&r.home)return false;
-  if(score==='low'&&r.total>550)return false;
-  if(score==='mid'&&!(r.total>=551&&r.total<=560))return false;
-  if(score==='high'&&r.total<561)return false;
+  const minutes=r.duration_minutes==null?null:Number(r.duration_minutes);
+  if(score&&(minutes===null||!Number.isFinite(minutes)))return false;
+  if(score==='low'&&minutes>=50)return false;
+  if(score==='mid'&&!(minutes>=50&&minutes<=60))return false;
+  if(score==='high'&&minutes<=60)return false;
   return true;
  });
 }
