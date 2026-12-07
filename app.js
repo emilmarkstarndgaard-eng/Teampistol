@@ -10,7 +10,7 @@ const limits={
  herre_junior:{EM:[569,565,561],VM:[575,572,566]}
 };
 const labels={dame:'Dame',herre:'Herre',dame_junior:'Dame Junior',herre_junior:'Herre Junior'};
-const colors=['#ff0000','#00b050','#ffffff']; // Excel: Top 8 rød, Top 15 grøn, Top 30 hvid
+const colors=['#ff0000','#00b050','#000000']; // Top 8 rød, Top 15 grøn, Top 30 sort
 let sb,profile,athletes=[],athleteId=null,rows=[],editing=null,mode='coach',loadToken=0;
 function view(page){for(const id of ['login','setup','app','editor'])show(id,id===page);show('account',page==='app'||page==='editor');}
 function message(text){$('status').textContent=text;}
@@ -34,11 +34,23 @@ async function loadResults(){const token=++loadToken;if(!athleteId){rows=[];rend
  if(error)throw error;if(token!==loadToken)return;rows=data||[];render();}
 function render(){const a=athletes.find(x=>x.id===Number(athleteId));$('athleteName').textContent=a?.name??'Ingen skytte';
  const totals=rows.map(r=>r.total);$('latest').textContent=fmt(totals.at(-1));$('average').textContent=fmt(avg(totals));$('recent').textContent=fmt(avg(totals.slice(-10)));$('best').textContent=fmt(totals.length?Math.max(...totals):null);
- $('series').replaceChildren();for(let i=1;i<=6;i++)pair('series','Serie '+i,fmt(avg(rows.map(r=>r['s'+i]))));
+ 
+ renderPeriod();
  $('recentStats').replaceChildren();for(const n of [5,10,20])pair('recentStats','Seneste '+n,fmt(avg(totals.slice(-n))));
  $('history').replaceChildren();for(const r of [...rows].reverse()){const tr=document.createElement('tr');for(const v of [r.shot_date,r.shot_time?.slice(0,5)??'',...Array.from({length:6},(_,i)=>r['s'+(i+1)]),r.total,r.home?'Ja':'Nej',r.duration_minutes??'',r.note??''])td(tr,v);
  const cell=td(tr,'');const b=document.createElement('button');b.className='link';b.textContent='Ret';b.type='button';b.addEventListener('click',()=>edit(r));cell.append(b);$('history').append(tr);}
  draw(totals,a?.category);
+}
+function renderPeriod(){
+ const from=$('periodFrom').value,to=$('periodTo').value;
+ $('series').replaceChildren();$('periodStats').replaceChildren();
+ if(from&&to&&from>to){$('periodMessage').textContent='Fra-dato må ikke være senere end til-dato.';for(let i=1;i<=6;i++)pair('series','Serie '+i,'–');pair('periodStats','Gennemsnit','–');return;}
+ const filtered=rows.filter(r=>(!from||r.shot_date>=from)&&(!to||r.shot_date<=to));
+ $('periodMessage').textContent=filtered.length+' resultater i den valgte periode.';
+ for(let i=1;i<=6;i++)pair('series','Serie '+i,fmt(avg(filtered.map(r=>r['s'+i]))));
+ pair('periodStats','Antal resultater',String(filtered.length));
+ pair('periodStats','Gennemsnit',fmt(avg(filtered.map(r=>r.total))));
+ pair('periodStats','Højeste resultat',fmt(filtered.length?Math.max(...filtered.map(r=>r.total)):null));
 }
 function draw(values,category){const legend=$('legend');legend.replaceChildren();const categoryLimits=limits[category];$('categoryInfo').textContent=categoryLimits?'Kvalifikationskrav: '+labels[category]+' · EM og VM kan vises hver for sig.':'Vælg skyttens klasse i Supabase for at vise korrekte kvalifikationskrav.';
  const lines=[];if(categoryLimits){for(const competition of ['EM','VM']){if(!$(competition==='EM'?'showEM':'showVM').checked)continue;categoryLimits[competition].forEach((value,i)=>{lines.push({competition,value,index:i});const chip=document.createElement('span');chip.className='chip';const swatch=document.createElement('i');swatch.style.background=colors[i];chip.append(swatch,document.createTextNode(`${competition} · Top ${[8,15,30][i]}: ${value}`));legend.append(chip);});}}
@@ -46,10 +58,10 @@ function draw(values,category){const legend=$('legend');legend.replaceChildren()
  const lo=Math.min(525,...values,...lines.map(x=>x.value))-5,hi=Math.max(590,...values,...lines.map(x=>x.value))+5,left=44,right=w-18,top=15,bottom=265;
  const x=i=>left+(right-left)*i/Math.max(1,values.length-1),y=v=>bottom-(v-lo)*(bottom-top)/(hi-lo);
  c.font='12px system-ui';for(let v=Math.ceil(lo/10)*10;v<=hi;v+=10){c.strokeStyle='#e6edf5';c.lineWidth=1;c.beginPath();c.moveTo(left,y(v));c.lineTo(right,y(v));c.stroke();c.fillStyle='#73849a';c.fillText(String(v),5,y(v)+4);}
- for(const l of lines){c.save();c.lineWidth=l.index===2?2:2.5;c.strokeStyle=colors[l.index];if(l.index===2){c.shadowColor='#5a6673';c.shadowBlur=0;c.lineWidth=4;c.strokeStyle='#677589';}c.setLineDash(l.competition==='VM'?[4,5]:[10,4]);c.beginPath();c.moveTo(left,y(l.value));c.lineTo(right,y(l.value));c.stroke();if(l.index===2){c.strokeStyle='#fff';c.lineWidth=2;c.stroke();}c.restore();}
+ for(const l of lines){c.save();c.lineWidth=l.index===2?2:2.5;c.strokeStyle=colors[l.index];c.setLineDash(l.competition==='VM'?[4,5]:[10,4]);c.beginPath();c.moveTo(left,y(l.value));c.lineTo(right,y(l.value));c.stroke();c.restore();}
  if(!values.length){c.fillStyle='#73849a';c.fillText('Ingen resultater endnu',left+20,150);return;}
  c.strokeStyle='#326cda';c.lineWidth=2;c.beginPath();values.forEach((v,i)=>i?c.lineTo(x(i),y(v)):c.moveTo(x(i),y(v)));c.stroke();
- if(values.length>1){const n=values.length,sx=n*(n-1)/2,sy=values.reduce((a,b)=>a+b,0),sxy=values.reduce((a,b,i)=>a+i*b,0),sxx=n*(n-1)*(2*n-1)/6,m=(n*sxy-sx*sy)/(n*sxx-sx*sx),b=(sy-m*sx)/n;c.strokeStyle='#119f92';c.lineWidth=3;c.beginPath();c.moveTo(x(0),y(b));c.lineTo(x(n-1),y(b+m*(n-1)));c.stroke();}}
+ if($('showTrend').checked && values.length>1){const n=values.length,sx=n*(n-1)/2,sy=values.reduce((a,b)=>a+b,0),sxy=values.reduce((a,b,i)=>a+i*b,0),sxx=n*(n-1)*(2*n-1)/6,m=(n*sxy-sx*sy)/(n*sxx-sx*sx),b=(sy-m*sx)/n;c.strokeStyle='#119f92';c.lineWidth=3;c.beginPath();c.moveTo(x(0),y(b));c.lineTo(x(n-1),y(b+m*(n-1)));c.stroke();}}
 function edit(r=null){editing=r;$('resultForm').reset();$('formError').textContent='';$('editTitle').textContent=r?'Ret resultat':'Indberet resultat';$('shot_date').value=r?.shot_date??new Date().toLocaleDateString('en-CA');$('shot_time').value=r?.shot_time?.slice(0,5)??'';for(let i=1;i<=6;i++)$('s'+i).value=r?.['s'+i]??'';$('duration_minutes').value=r?.duration_minutes??'';$('home').checked=r?.home??false;$('note').value=r?.note??'';view('editor');}
 for(let i=1;i<=6;i++){const label=document.createElement('label');label.textContent='Serie '+i;const inp=document.createElement('input');Object.assign(inp,{id:'s'+i,type:'number',min:'0',max:'100',required:true});label.append(inp);$('seriesInputs').append(label);}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='';const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){$('loginError').textContent='Login mislykkedes. Kontrollér dine oplysninger.';return;}await loadUser(data.user);});
@@ -58,6 +70,9 @@ $('modeSelect').addEventListener('change',async e=>{mode=e.target.value;show('co
 $('athleteSelect').addEventListener('change',async e=>{athleteId=Number(e.target.value);try{await loadResults();}catch(err){message(err.message);}});
 $('showEM').addEventListener('change',()=>draw(rows.map(r=>r.total),athletes.find(a=>a.id===Number(athleteId))?.category));
 $('showVM').addEventListener('change',()=>draw(rows.map(r=>r.total),athletes.find(a=>a.id===Number(athleteId))?.category));
+$('showTrend').addEventListener('change',()=>draw(rows.map(r=>r.total),athletes.find(a=>a.id===Number(athleteId))?.category));
+for(const id of ['periodFrom','periodTo'])$(id).addEventListener('change',renderPeriod);
+$('resetPeriod').addEventListener('click',()=>{$('periodFrom').value='';$('periodTo').value='';renderPeriod();});
 $('newResult').addEventListener('click',()=>edit());const cancel=()=>{editing=null;view('app');};$('back').addEventListener('click',cancel);$('cancel').addEventListener('click',cancel);
 $('resultForm').addEventListener('submit',async e=>{e.preventDefault();$('formError').textContent='';if(!athleteId)return;
  const data={shot_date:$('shot_date').value,shot_time:$('shot_time').value||null,home:$('home').checked,duration_minutes:$('duration_minutes').value?Number($('duration_minutes').value):null,note:$('note').value};
